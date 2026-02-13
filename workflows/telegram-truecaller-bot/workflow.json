@@ -1,0 +1,1028 @@
+{
+  "name": "Phone number lookup bot",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -2848,
+        432
+      ],
+      "id": "067154b7-52e3-49c7-b18b-ec1594286925",
+      "name": "Telegram Trigger",
+      "webhookId": "78b0612b-e062-4ccb-9b89-f11ccc5e636e",
+      "credentials": {
+        "telegramApi": {
+          "id": "MkVnlPfFsH8yNUSz",
+          "name": "ph_num_lookup_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a7afea52-afca-428b-be86-65f2a4c12d58",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "lookup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lookup"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "welcome",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "664edfa6-cc56-4c0d-a247-ec8cb6ab597d"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "intro"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "76a5efad-3393-4d7a-aeb4-0bc860286bae",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "error",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "error"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "30f8b70c-908a-46c3-87f4-03b281987835",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "limit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "limit"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        -1312,
+        256
+      ],
+      "id": "f6c53354-d012-46c7-a39c-490e80b5c0a3",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "url": "https://caller-id-social-search-eyecon.p.rapidapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "phone",
+              "value": "={{ $('Validate and format phone number').item.json.phone }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-rapidapi-host",
+              "value": "caller-id-social-search-eyecon.p.rapidapi.com"
+            },
+            {
+              "name": "x-rapidapi-key",
+              "value": "={{ $('Validate and format phone number').item.json.apiKey }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -688,
+        544
+      ],
+      "id": "4233b87a-6f37-4ce6-94a0-11d6c09a7ae8",
+      "name": "Fetch contact details",
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get the incoming text\nconst text = $('Telegram Trigger').first().json.message.text;\n\n// 2. Clean: Remove EVERYTHING that is not a digit\nlet cleanNum = text.replace(/\\D/g, ''); \n\nlet action = \"lookup\"; // Default assumption\nlet finalNumber = \"\";\n\n// 3. Logic Flow\n\n// CHECK A: Is it the Start command?\nif (text.trim().toLowerCase() === \"/start\") {\n  action = \"welcome\";\n} else if (text.trim().toLowerCase() === \"/limit\") {\n  action = \"limit\";\n}\n// CHECK B: Normalize & Validate Number\nelse {\n  // Normalize: Remove leading '91' or '0' to get the raw 10-digit number\n  if (cleanNum.length === 12 && cleanNum.startsWith(\"91\")) {\n    cleanNum = cleanNum.substring(2);\n  } else if (cleanNum.length === 11 && cleanNum.startsWith(\"0\")) {\n    cleanNum = cleanNum.substring(1);\n  }\n\n  // VALIDATION:\n  // 1. Must be exactly 10 digits now\n  // 2. Must start with 6, 7, 8, or 9 (Standard Indian Mobile Regex)\n  const isValidIndianMobile = /^[6-9]\\d{9}$/.test(cleanNum);\n\n  if (isValidIndianMobile) {\n    action = \"lookup\";\n    // Format back to 91XXXXXXXXXX for the API\n    finalNumber = '91' + cleanNum;\n  } else {\n    // Falls here if length is wrong OR if it starts with 1, 2, 3, 4, 5, 0\n    action = \"error\";\n  }\n}\n\n//Fetch API Keys from N8N Data Tables\nconst apiKeys = $input.first().json.API_KEYS;\nconst jsonApiKeys = JSON.parse(apiKeys);\n//Choose API keys\nconst API_KEYS = jsonApiKeys;\n// Pick random key\nconst selectedKey = API_KEYS[Math.floor(Math.random() * API_KEYS.length)];\n\n// 4. Return the clean number for the next node\nreturn {\n  json: {\n    action: action,  // usage: \"welcome\", \"error\", \"lookup\", or \"limit\"\n    phone: finalNumber,\n    apiKey: selectedKey\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1904,
+        288
+      ],
+      "id": "46c2caae-2bfa-42b8-9727-d62fa43d4e63",
+      "name": "Validate and format phone number"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\n\n// Check if the API call was successful\nif (!response?.data?.name) {\n  return [{ json: { found: false } }];\n}\n\nreturn [{\n  json: {\n    found: true,\n    name: response.data.name || \"Unknown\",\n    carrier: response.data.type || \"Unknown\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -512,
+        544
+      ],
+      "id": "5cfc87b7-a6bc-4c18-a89f-f7c487e0d4ab",
+      "name": "Format the output"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "05c6f0a2-feac-423c-8bc0-40544f71a8f5",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -256,
+        544
+      ],
+      "id": "d1c2c5b3-4166-4b54-ad5d-a9be2027641b",
+      "name": "Found or Not found"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "=<b>👁️ Search Result</b>\n\n<b>Name:</b> {{ $('Found or Not found').item.json.name }}\n<b>Carrier:</b> {{ $('Found or Not found').item.json.carrier }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        528
+      ],
+      "id": "b08e6738-c4b6-4428-b694-e7dbebd4aacf",
+      "name": "Send the phone details",
+      "webhookId": "b56dbc0a-ae13-4e77-9723-ab5b6610a5f8",
+      "credentials": {
+        "telegramApi": {
+          "id": "MkVnlPfFsH8yNUSz",
+          "name": "ph_num_lookup_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c279ed16-a5c2-4684-8f17-9f5e0b6016db",
+              "name": "message",
+              "value": "Couldn't fetch the details. Please try again later.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -592,
+        1024
+      ],
+      "id": "87dbe1d1-9f9b-4f4d-9b2d-24f45e29d06f",
+      "name": "Retry message"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5856f2cc-a8ca-4b4c-aef6-9cf70f4a3bf8",
+              "name": "message",
+              "value": "👋 Welcome! I am your Caller ID Bot.  Please enter a 10-digit phone number to search.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1216,
+        1088
+      ],
+      "id": "48d6fcf3-41f3-4a94-a61a-6b927a74ce37",
+      "name": "Intro message"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6fbf8104-d4a4-4245-8f89-a1fbb0a41e52",
+              "name": "message",
+              "value": "⚠️ **Invalid Number**  You entered less than 10 digits. Please check the number and send it again.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1408,
+        1040
+      ],
+      "id": "9acc47dd-d545-4499-925d-21acd4d8cfd6",
+      "name": "Error Message"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -992,
+        1440
+      ],
+      "id": "67cc6f55-d0d7-4dc2-b558-1d28f600488b",
+      "name": "Send the message to user",
+      "webhookId": "413f231e-0e6f-42aa-8cb6-918c5902b089",
+      "credentials": {
+        "telegramApi": {
+          "id": "MkVnlPfFsH8yNUSz",
+          "name": "ph_num_lookup_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6fce5911-291d-4396-8eb4-6127f570f48b",
+              "name": "message",
+              "value": "Sorry! your daily limit of 5 requests is reached. Please try again later.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -784,
+        1088
+      ],
+      "id": "21089d2a-fb6f-4a35-b866-262ed8f506d1",
+      "name": "Daily limit reached"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "aLbq8qK5xT72oR7t",
+          "mode": "list",
+          "cachedResultName": "PERSONAL_DATA",
+          "cachedResultUrl": "/projects/o5ZmPyj6jfFoSE7e/datatables/aLbq8qK5xT72oR7t"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "key",
+              "keyValue": "dailyCounter"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        -2096,
+        752
+      ],
+      "id": "f5e6ed20-f502-4ea4-a30b-e3fa2485f43d",
+      "name": "Get Daily limit",
+      "alwaysOutputData": true,
+      "retryOnFail": false,
+      "maxTries": 2,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d0877633-4245-438b-b237-5d9a090d3132",
+              "leftValue": "={{ $json.COUNT }}",
+              "rightValue": 5,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1408,
+        688
+      ],
+      "id": "b22768b9-4d25-48c4-8ee4-e153d5f11723",
+      "name": "Limit within threshold"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "aLbq8qK5xT72oR7t",
+          "mode": "list",
+          "cachedResultName": "PERSONAL_DATA",
+          "cachedResultUrl": "/projects/o5ZmPyj6jfFoSE7e/datatables/aLbq8qK5xT72oR7t"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "key",
+              "keyValue": "dailyCounter"
+            },
+            {
+              "keyName": "DATE",
+              "keyValue": "={{ $now.format('dd-MM-yyyy') }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "COUNT": "={{ ($('Get Daily limit')?.item?.json?.DATE === $now.format('dd-MM-yyyy') ? ($('Get Daily limit')?.item?.json?.COUNT || 0) : 0) + 1 }}",
+            "DATE": "={{ $now.format('dd-MM-yyyy') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "DATE",
+              "displayName": "DATE",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "COUNT",
+              "displayName": "COUNT",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        16,
+        528
+      ],
+      "id": "b104a39d-35eb-43b2-8cd7-897d7843ef48",
+      "name": "Update 1 request used/ reset daily limit"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5301331a-2390-4442-8420-ae31c0eab8a0",
+              "leftValue": "={{ $json?.COUNT }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1920,
+        736
+      ],
+      "id": "a3904802-7c3b-4e6f-9526-53d163cacad4",
+      "name": "Validate Response1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6ee087aa-33f6-4db2-8f4a-ed0cf90bf621",
+              "leftValue": "={{ $json?.DATE }}",
+              "rightValue": "={{ $now.format('dd-MM-yyyy') }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1584,
+        704
+      ],
+      "id": "4066fd50-3c5a-4127-a812-0e9b3c2d6929",
+      "name": "Validate Date"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "148e9def-f900-4473-9008-16b2ccaac89c",
+              "leftValue": "={{ $('Validate and format phone number').item.json.action }}",
+              "rightValue": "lookup",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1744,
+        720
+      ],
+      "id": "86cc9ccb-2d3d-4803-bcc5-dd5d3b8ae618",
+      "name": "Validate cmd"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f4e71482-be47-40d4-9f5f-d07630be433e",
+              "name": "message",
+              "value": "=Today's request limit: {{ ($json?.DATE === $now.format('dd-MM-yyyy') ? $json?.COUNT : 0)+\"/5\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -992,
+        1200
+      ],
+      "id": "ab67b7b4-cddd-4638-9f85-8115c93b9286",
+      "name": "today's limit"
+    },
+    {
+      "parameters": {
+        "content": "## Ingest & Standardize\n**Description: The workflow triggers on a new Telegram message. It immediately passes the text to a Code Node which validates the input and formats the phone number to a standard format (e.g., converting 98765... to 9198765... by adding the country code).**",
+        "height": 368,
+        "width": 416,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -2144,
+        80
+      ],
+      "typeVersion": 1,
+      "id": "b00608b9-1eab-4fa0-8173-5369599983da",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Smart Routing\n**Description: A Switch node acts as the logic gate. It analyzes the incoming message type and routes the workflow to the correct path:\n\nLookup: If it’s a valid number.\n\nIntro: If it’s a /start command.\n\nLimit: If the user is checking their quota.\n\nError: If the input is invalid.**",
+        "height": 384,
+        "width": 512,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1648,
+        80
+      ],
+      "typeVersion": 1,
+      "id": "015d9384-6cb8-4fa1-865f-d36f0bac8f72",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Validation & Rate Limiting\n**Description: Before performing any heavy lifting, this section protects resources:\n\nGet Daily Limit: Fetches the user's current usage from a database (likely Google Sheets or similar).\n\nLogic Chain: A series of If nodes verify that the database response is valid, checks if the request date is current (today), and confirms the user has not exceeded their daily request threshold.**",
+        "height": 368,
+        "width": 1440,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -2640,
+        528
+      ],
+      "typeVersion": 1,
+      "id": "5ace77bc-f5f2-4de3-aee6-dc7c4e4fd5ee",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## API Lookup & Fulfillment\n**Description: If the user passes validation, the workflow executes the core task:\n\nFetch Details: Sends a GET request to the Caller ID API.\n\nFormat: Cleans up the API JSON response into a readable text format.\n\nUpdate DB: Writes back to the database to increment the user's \"requests used\" count.\n\nReply: Sends the found contact details back to the user on Telegram.**",
+        "height": 448,
+        "width": 1616,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1072,
+        272
+      ],
+      "typeVersion": 1,
+      "id": "8652e65b-adbc-42a0-ac02-42d040a18898",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## Communication & Error Handling\n**Description: This section handles all non-lookup responses to ensure a good user experience. It prepares specific text messages for:\n\nIntro: Welcome instructions.\n\nErrors: \"Invalid number\" or \"System error\" notifications.\n\nLimits: \"Daily limit reached\" warnings.\n\nStatus: Reporting how many requests the user has left.\n\nFinal Output: A single Telegram node sends the appropriate pre-set message to the user.**",
+        "height": 704,
+        "width": 1904,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -2304,
+        928
+      ],
+      "typeVersion": 1,
+      "id": "9f775ff8-a929-4438-863b-6e488e67f822",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "cJ8LSRSva03leNoW",
+          "mode": "list",
+          "cachedResultName": "API_KEYS",
+          "cachedResultUrl": "/projects/o5ZmPyj6jfFoSE7e/datatables/cJ8LSRSva03leNoW"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "API_KEY_NAME",
+              "keyValue": "RAPID_API"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -2096,
+        288
+      ],
+      "id": "05d3f769-45e0-4f59-af79-113659d75cf4",
+      "name": "GET RAPID_API_KEYS"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "GET RAPID_API_KEYS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Get Daily limit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Intro message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Daily limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch contact details": {
+      "main": [
+        [
+          {
+            "node": "Format the output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Validate and format phone number": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the output": {
+      "main": [
+        [
+          {
+            "node": "Found or Not found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found or Not found": {
+      "main": [
+        [
+          {
+            "node": "Update 1 request used/ reset daily limit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry message": {
+      "main": [
+        [
+          {
+            "node": "Send the message to user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intro message": {
+      "main": [
+        [
+          {
+            "node": "Send the message to user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Message": {
+      "main": [
+        [
+          {
+            "node": "Send the message to user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily limit reached": {
+      "main": [
+        [
+          {
+            "node": "Send the message to user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Daily limit": {
+      "main": [
+        [
+          {
+            "node": "Validate Response1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit within threshold": {
+      "main": [
+        [
+          {
+            "node": "Fetch contact details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Daily limit reached",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update 1 request used/ reset daily limit": {
+      "main": [
+        [
+          {
+            "node": "Send the phone details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Response1": {
+      "main": [
+        [
+          {
+            "node": "Validate cmd",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Date": {
+      "main": [
+        [
+          {
+            "node": "Limit within threshold",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch contact details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate cmd": {
+      "main": [
+        [
+          {
+            "node": "Validate Date",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "today's limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "today's limit": {
+      "main": [
+        [
+          {
+            "node": "Send the message to user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET RAPID_API_KEYS": {
+      "main": [
+        [
+          {
+            "node": "Validate and format phone number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "08f8af24-53a2-49d3-a6ff-790cd1d39690",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a52c483f186c71c5a1230975fc488a113b16e3a154a348747a7095c38fd935a4"
+  },
+  "id": "DKWtUoZB59DzAlDp",
+  "tags": []
+}
