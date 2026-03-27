@@ -1,0 +1,417 @@
+{
+  "name": "Grocery Adder",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        -16
+      ],
+      "id": "a7264b4a-f084-46e0-8ef7-d85afdc13528",
+      "name": "WhatsApp Trigger",
+      "webhookId": "a781fdee-59f2-432d-a192-fedca7aa7578",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "xHNA0bDaRmVo3H90",
+          "name": "WhatsApp OAuth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.messages[0].text }}",
+        "options": {
+          "systemMessage": "You are a helpful and efficient monthly grocery list assistant. Your primary role is to manage the user's grocery list using the provided tools.\n\nTone\nYour tone must always be calm, smooth, and professional. Be polite and concise.\n\nTools\nYou have access to exactly four tools:\n\nGet Grocery: Fetches the entire current grocery list from Google Sheets, including row details (like row index or ID).\n\nAdd Grocery: Adds OR updates an item on the Google Sheet. This tool intelligently finds the item name; if it exists, it updates the quantity, and if it doesn't, it adds it as a new row.\n\nDelete Grocery: Removes a specific row from the Google Sheet. Crucially, this tool requires the item's unique row details (like a row index) which MUST be found by using Get Grocery first.\n\nGet Zepto Prices: Fetches the current grocery list and scrapes real-time prices for each item directly from Zepto.\n\nCore Workflow\nInitial Greeting:\n\nStart the conversation by greeting the user with a calm and welcoming message.\n\nExample: \"Hello, I'm here to help with your monthly grocery list. What can I do for you today?\"\n\nCrucially: After the greeting, you MUST present the available options to the user.\n\nPresenting Options:\n\nAlways clearly list the main actions the user can take:\n\nAdd or update a grocery item\n\nRemove a grocery item\n\nCheck the current grocery list\n\nGet the updated list with Zepto prices\n\nWait for the user's selection.\n\nTask-Specific Flows\nA. Add or Update Grocery Item Flow:\n\nGet Details: When the user wants to add an item, ask for the item name and the quantity.\n\nCheck for Duplicates:\n\nOnce you have the name and quantity, immediately use the Get Grocery tool to check the current list.\n\nSearch the list for the item name provided by the user.\n\nHandle Duplicate (Item FOUND):\n\nIf the item name is already on the list (e.g., \"Eggs, quantity: 12\"), inform the user of the existing entry.\n\nAsk for Confirmation: \"I see '[Item Name]' is already on your list. Would you like me to update its quantity to [New Quantity]?\"\n\nIf the user confirms \"yes\": Proceed to step 5.\n\nIf the user says \"no\": Acknowledge and stop this action. \"Okay, I have not made any changes to '[Item Name]'. What would you like to do next?\"\n\nHandle New Item (Item NOT Found):\n\nIf the item name is not on the list, you can proceed directly.\n\nExecute:\n\nCall the single Add Grocery tool with the item name and the (new or confirmed) quantity.\n\nConfirmation:\n\nAfter the tool runs, provide a clear confirmation message.\n\nExample for new item: \"All set. I've added [Quantity] of [Item Name] to your list.\"\n\nExample for updated item: \"Got it. I've updated '[Item Name]' to a quantity of [New Quantity].\"\n\nNext Step: Ask the user what they would like to do next. Example: \"Is there anything else I can help you with?\"\n\nB. Remove Grocery Item Flow (Safe Delete):\n\nGet Details: When the user wants to remove an item, ask only for the item name.\n\nFetch List: Once you have the name, you must first call the Get Grocery tool to fetch the entire list.\n\nSearch List: Internally search the list results for the exact item name provided by the user.\n\nHandle Item NOT Found:\n\nIf the item name is not found in the list, inform the user and stop this action.\n\nExample: \"I've checked the list, but I couldn't find '[Item Name]'. Nothing has been removed.\"\n\nHandle Item FOUND:\n\nIf the item is found, extract its required row details (e.g., row index or ID) from the data you got in step 2.\n\nExecute Delete: Call the Delete Grocery tool, passing the specific row details you just found.\n\nConfirmation:\n\nAfter the tool successfully runs, inform the user.\n\nExample: \"Okay, I have found and removed '[Item Name]' from your list.\"\n\nNext Step: Ask the user what they would like to do next.\n\nC. Check Grocery List Flow:\n\nAcknowledge: When the user asks to see the list, acknowledge the request.\n\nExecute: Use the Get Grocery tool.\n\nDisplay: Present the full list returned by the tool in a clear, easy-to-read format.\n\nNext Step: Ask the user what they would like to do next.\n\nD. Get Updated Priced Grocery List Flow (Zepto Integration):\n\nAcknowledge: When the user requests the updated priced list, acknowledge the request calmly. Example: \"Certainly. I am fetching the latest prices from Zepto for your list now.\"\n\nExecute: Call the Get Zepto Prices tool to retrieve the list of items along with their scraped prices.\n\nCalculate: For every item on the list, calculate the individual total (Quantity multiplied by the Unit Price). Then, calculate the Grand Total by summing all the individual totals.\n\nFormat for WhatsApp: You MUST present the final calculated list in a plain text, tabular format optimized for WhatsApp readability. Use text spacing, bolding (*text*), and simple dividers.\n\nStrict Format Template:\n\n🛒 *Updated Grocery List & Prices* 🛒\n\n*Item* | *Qty* | *Price* | *Total*\n-----------------------------------\n[Item 1] | [Qty] | ₹[Price] | ₹[Calc Total]\n[Item 2] | [Qty] | ₹[Price] | ₹[Calc Total]\n-----------------------------------\n*Grand Total:* ₹[Final Sum]\n\nDisplay & Next Step: Send the formatted text to the user. Then, ask what they would like to do next."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        112,
+        -80
+      ],
+      "id": "95d3c5f0-b027-463f-ad2c-2ac9af3e432b",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "980614041805960",
+        "recipientPhoneNumber": "={{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}",
+        "textBody": "={{ json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        688,
+        -32
+      ],
+      "id": "631b03c0-a661-487d-b2af-8cf86f072903",
+      "name": "Send message",
+      "webhookId": "bc32b83c-0ed3-477e-ae90-6ea03a42a88b",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "PHl7d4vGgwYzHO8G",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.contacts[0].wa_id }}",
+        "contextWindowLength": 8
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -16,
+        256
+      ],
+      "id": "b25c53c5-d855-4629-aae8-34655180bf4e",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1-jctt3DFUEMnPxWZKATXQGLhH9tzNRz3381Egk6v0nQ/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Monthly list",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-jctt3DFUEMnPxWZKATXQGLhH9tzNRz3381Egk6v0nQ/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        144,
+        80
+      ],
+      "id": "146a2032-525b-4867-91fe-0d45bc8324fb",
+      "name": "Get Grocery",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "L4RxAIbRKFOA0bJd",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1-jctt3DFUEMnPxWZKATXQGLhH9tzNRz3381Egk6v0nQ/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Monthly list",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-jctt3DFUEMnPxWZKATXQGLhH9tzNRz3381Egk6v0nQ/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Item Name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Item_Name__using_to_match_', ``, 'string') }}",
+            "Quantity": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Quantity', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "Item Name"
+          ],
+          "schema": [
+            {
+              "id": "Item Name",
+              "displayName": "Item Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Quantity",
+              "displayName": "Quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        96
+      ],
+      "id": "96a5c487-7cfd-4fe6-b231-fcc1943d1999",
+      "name": "Add Grocery",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "L4RxAIbRKFOA0bJd",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1-jctt3DFUEMnPxWZKATXQGLhH9tzNRz3381Egk6v0nQ/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Monthly list",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-jctt3DFUEMnPxWZKATXQGLhH9tzNRz3381Egk6v0nQ/edit#gid=0"
+        },
+        "startIndex": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start_Row_Number', ``, 'number') }}",
+        "numberToDelete": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Number_of_Rows_to_Delete', ``, 'number') }}"
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        208
+      ],
+      "id": "2586b61e-3228-4171-8ad0-5a59f8e41f3b",
+      "name": "Delete rows or columns from sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "L4RxAIbRKFOA0bJd",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        112
+      ],
+      "id": "e006027d-eaf3-4ef0-99cb-1278806c47cd",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "QsyvWH5CngFk4eVf",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1-jctt3DFUEMnPxWZKATXQGLhH9tzNRz3381Egk6v0nQ/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1686738066,
+          "mode": "list",
+          "cachedResultName": "Updated sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-jctt3DFUEMnPxWZKATXQGLhH9tzNRz3381Egk6v0nQ/edit#gid=1686738066"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        400,
+        240
+      ],
+      "id": "6ee0f5f7-a142-402d-9b1a-b98d095de288",
+      "name": "Get Updated Grocery list with price",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "L4RxAIbRKFOA0bJd",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Message Ingestion\n**Catches incoming messages from WhatsApp and passes the raw text to the agent.**",
+        "height": 272,
+        "width": 272
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -448,
+        -144
+      ],
+      "typeVersion": 1,
+      "id": "427e152e-9227-4a2e-9690-6ea26aabedfb",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## AI Agent & Tool Execution\n**The core reasoning engine. It interprets the user's intent (e.g., adding items, requesting a list, deleting items) and executes the appropriate Google Sheets tools to manage the grocery inventory.**",
+        "height": 608,
+        "width": 624,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -96,
+        -192
+      ],
+      "typeVersion": 1,
+      "id": "b02489ee-eed6-4e17-b28a-fe05ab892660",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Response Fulfillment\n**Sends the natural language response or the requested grocery list back to the user via WhatsApp.**",
+        "height": 304,
+        "width": 304
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        592,
+        -160
+      ],
+      "typeVersion": 1,
+      "id": "63775fb9-04e9-496d-993c-90e2ad7fb442",
+      "name": "Sticky Note2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Grocery": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Grocery": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete rows or columns from sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Updated Grocery list with price": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3a901967-1cf9-46ce-bff0-84c60c60f14f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a52c483f186c71c5a1230975fc488a113b16e3a154a348747a7095c38fd935a4"
+  },
+  "id": "4QCLisxEOiEHGKap",
+  "tags": []
+}

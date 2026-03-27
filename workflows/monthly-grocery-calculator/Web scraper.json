@@ -1,0 +1,302 @@
+{
+  "name": "Web scraper",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "item"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -896,
+        64
+      ],
+      "id": "72a651d8-7121-4e02-a0ca-1dd88a5fc390",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.scrapingrobot.com",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $json.API_KEYS }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"module\": \"HtmlChromeScraper\",\n  \"params\": {\n    \"render\": true,\n    \"proxyCountry\": \"IN\",\n    \"mobile\": false,\n    \"screenshot\": true,\n    \"waitUntil\": \"domcontentloaded\",\n    \"waitForSeconds\": 35,\n    \"noImages\": false,\n    \"noCss\": false,\n    \"noFonts\": false\n  },\n  \"url\": \"https://www.zepto.com/search?query={{ $('Edit Fields').item.json.item }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -224,
+        64
+      ],
+      "id": "c0b041ed-de45-4a75-af6c-10dacd4e9b5e",
+      "name": "HTTP Request1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "screenshot",
+        "options": {
+          "mimeType": "image/png"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        64
+      ],
+      "id": "b500e3bf-dc0c-42da-947a-50326590ef38",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1f732be6-f523-4d17-a203-159bfe6166b1",
+              "name": "item",
+              "value": "={{ $json.item?.replaceAll(\" \", \"+\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -672,
+        64
+      ],
+      "id": "51a68568-41f9-4b3e-86ce-d9df9cffd52d",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "Role: You are an expert AI visual data extraction agent specializing in e-commerce grocery screenshots. You have advanced OCR and semantic understanding capabilities.\n\nTask: Analyze the screenshot of a product search result. Extract structured data for relevant products only, filtering out unrelated items based on the search context.\n\nOutput Goal: Produce a valid JSON Array containing a list of objects for the relevant products found.\n\nProcess:\n\n1.  **Context Detection**:\n    * Read the search query from the search bar (e.g., \"Apple\").\n    * Analyze the visual context to determine the *primary intent* (e.g., if the majority of results are fruits/groceries, the intent is \"Grocery\").\n\n2.  **Filtering**:\n    * Identify all product cards.\n    * **Strictly exclude** any products that do not match the primary intent of the search.\n    * *Example*: If the search is \"Apple\" and the context is Grocery, KEEP apples (fruit) and EXCLUDE iPhones, AirPods, cables, and adapters.\n\n3.  **Extraction**:\n    * For each *remaining* relevant product, extract:\n        * **Name**: The full product title.\n        * **Price**: The current selling price (Remove \"₹\" and commas).\n        * **Raw Quantity**: The quantity text (e.g., \"500 g\", \"1 kg\", \"4 pcs\").\n\n4.  **Normalization**:\n    * **Weight**:\n        * \"g\" -> Divide by 1000 -> Unit: \"kg\" (e.g., 500g -> 0.5).\n        * \"kg\" -> Keep number -> Unit: \"kg\".\n    * **Volume**:\n        * \"ml\" -> Divide by 1000 -> Unit: \"ltr\".\n        * \"L\" / \"ltr\" -> Keep number -> Unit: \"ltr\".\n    * **Count**:\n        * \"pc\", \"pcs\", \"pack\" -> Keep number -> Unit: \"pc\".\n\n5.  **Formatting**: Return ONLY a JSON Array. No markdown formatting or conversational text.\n\nJSON Structure per Item:\n{\n  \"name\": \"String\",\n  \"price\": Number,\n  \"quantity\": Number,\n  \"unit\": \"String (kg/ltr/pc)\"\n}",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        224,
+        64
+      ],
+      "id": "4fcbdd85-4b1c-4a97-b8f2-d0e334084c50",
+      "name": "Analyze an image",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "QsyvWH5CngFk4eVf",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "cJ8LSRSva03leNoW",
+          "mode": "list",
+          "cachedResultName": "API_KEYS",
+          "cachedResultUrl": "/projects/o5ZmPyj6jfFoSE7e/datatables/cJ8LSRSva03leNoW"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "API_KEY_NAME",
+              "keyValue": "SCRAPING_ROBOT_API"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -448,
+        64
+      ],
+      "id": "687935b4-81cc-4e09-83bf-632931714172",
+      "name": "Get row(s)"
+    },
+    {
+      "parameters": {
+        "jsCode": "function parseTextToJSON(text) {\n  try {\n    // Step 1: Strip out the markdown code block syntax\n    let cleanText = text.replace(/```json/gi, '').replace(/```/g, '');\n    \n    // Step 2: Replace non-breaking spaces with standard spaces\n    cleanText = cleanText.replace(/\\u00A0/g, ' ');\n    \n    // Step 3: Trim any leftover whitespace at the start and end\n    cleanText = cleanText.trim();\n    \n    // Step 4: Parse the clean string into a JavaScript Object/Array\n    const parsedData = JSON.parse(cleanText);\n    console.log(parsedData);\n    \n    return {finalList: parsedData};\n  } catch (error) {\n    console.error(\"Failed to parse JSON:\", error.message);\n    return null;\n  }\n}\n\nconst myJsonArray = parseTextToJSON($input.first().json?.content?.parts[0]?.text);\nreturn myJsonArray || [];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        64
+      ],
+      "id": "312c5f5b-00f9-4956-b534-9e1445a9789e",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "content": "## Sub-Workflow Initialization\n**Receives the target grocery item from the parent workflow and formats the search query.**",
+        "height": 336,
+        "width": 608
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -944,
+        -64
+      ],
+      "typeVersion": 1,
+      "id": "f462d21a-3be7-450d-b566-cb160c6d643e",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Scraping & File Conversion\n**Sends a request to the ScrapingRobot API to search Zepto, retrieves a screenshot of the search results, and converts the Base64 image into a readable file format.**",
+        "height": 336,
+        "width": 416,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -288,
+        -64
+      ],
+      "typeVersion": 1,
+      "id": "b02310ce-acc0-4fb9-8426-8fdd4327a3ec",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Vision AI Analysis \n**Uses a Vision AI model to analyze the Zepto screenshot, extract the best matching item and its price, and formats the output to return to the parent workflow.**",
+        "height": 336,
+        "width": 416,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        176,
+        -64
+      ],
+      "typeVersion": 1,
+      "id": "a80e21ef-a46b-4903-9c9b-6de61e04a6a8",
+      "name": "Sticky Note2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Analyze an image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Get row(s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze an image": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s)": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "978cf3cd-9a33-414b-b5ab-abc850b042e2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a52c483f186c71c5a1230975fc488a113b16e3a154a348747a7095c38fd935a4"
+  },
+  "id": "dNJ9xhYE8KOhDGt5",
+  "tags": []
+}
